@@ -6,9 +6,9 @@
   "packageManager": "pnpm@11.0.8",
   "publisher": "ConstellationGraph",
   "repository": {
-      "type": "git",
-      "url": "https://github.com/alex-sl-eng/constellationGraph"
-    },
+    "type": "git",
+    "url": "https://github.com/alex-sl-eng/constellationGraph"
+  },
   "homepage": "https://github.com/alex-sl-eng/constellationGraph#readme",
   "bugs": {
     "url": "https://github.com/alex-sl-eng/constellationGraph/issues"
