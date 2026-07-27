@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Constellation harness</title>
+    <link rel="stylesheet" href="/dist/webview.css" />
+    <style>
+      html,
+      body {
+        width: 900px;
+        height: 600px;
+      }
+      #result {
+        position: absolute;
+        left: 0;
+        bottom: 40px;
+        z-index: 99;
+        font: 11px monospace;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body data-worker="/dist/sim.worker.js">
+    <canvas id="gl"></canvas>
+    <canvas id="labels" tabindex="0"></canvas>
+    <div id="chrome">
+      <div id="menu"></div>
+      <div id="hint">loading</div>
+      <div id="status"></div>
+    </div>
+    <pre id="result">pending</pre>
+
+    <script>
+      // Stand-in for the VS Code webview bridge.
+      const outbound = [];
+      window.acquireVsCodeApi = () => ({
+        postMessage: (message) => {
+          outbound.push(message);
+          if (message.type === "ready") sendGraph();
+        },
+        getState: () => undefined,
+        setState: () => {},
+      });
+
+      const N = 400;
+      const M = 700;
+
+      function makePayload() {
+        const ids = [];
+        const labels = [];
+        const paths = [];
+        const kinds = new Uint8Array(N);
+        const inDeg = new Uint32Array(N);
+        const outDeg = new Uint32Array(N);
+        const ctime = new Float64Array(N);
+        const tagOffsets = new Uint32Array(N + 1);
+        for (let i = 0; i < N; i++) {
+          ids.push(`notes/Note${i}.md`);
+          labels.push(`Note ${i}`);
+          paths.push(`notes/Note${i}.md`);
+          ctime[i] = 1700000000000 + i * 1000;
+        }
+        const edgeSrc = new Uint32Array(M);
+        const edgeDst = new Uint32Array(M);
+        const edgeKind = new Uint8Array(M);
+        const edgeWeight = new Uint16Array(M);
+        let seed = 42;
+        const rand = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+        for (let e = 0; e < M; e++) {
+          const s = Math.min(N - 1, Math.floor(rand() * N));
+          let t = Math.min(N - 1, Math.floor(rand() * N));
+          if (t === s) t = (s + 1) % N;
+          edgeSrc[e] = s;
+          edgeDst[e] = t;
+          edgeWeight[e] = 1;
+          outDeg[s]++;
+          inDeg[t]++;
+        }
+        return {
+          version: 1,
+          n: N,
+          m: M,
+          ids,
+          labels,
+          paths,
+          kinds,
+          inDeg,
+          outDeg,
+          ctime,
+          tagNames: [],
+          tagOffsets,
+          tagData: new Uint32Array(0),
+          edgeSrc,
+          edgeDst,
+          edgeKind,
+          edgeWeight,
+        };
+      }
+
+      function sendGraph() {
+        window.postMessage(
+          {
+            type: "graph",
+            payload: makePayload(),
+            settings: {
+              filters: {
+                search: "",
+                showTags: false,
+                showAttachments: false,
+                existingOnly: false,
+                showOrphans: true,
+                depth: 1,
+              },
+              display: { arrows: true, textFadeThreshold: 0.9, nodeSize: 1.4, linkThickness: 1 },
+              forces: { centerForce: 0.3, repelForce: 0.4, linkForce: 0.6, linkDistance: 60 },
+              groups: [{ query: "Note 1", color: "#ff0000" }],
+              locked: false,
+            },
+            config: { maxNodes: 20000, labelCap: 250, persistPositions: true },
+            mode: "global",
+            seedPath: undefined,
+            activePath: "notes/Note0.md",
+            positions: undefined,
+            stats: { files: N, indexing: false, durationMs: 12 },
+          },
+          "*",
+        );
+      }
+
+      const errors = [];
+      window.addEventListener("error", (event) => errors.push(String(event.message)));
+      window.addEventListener("unhandledrejection", (event) => errors.push(String(event.reason)));
+
+      function countPixels() {
+        const canvas = document.getElementById("gl");
+        const gl = canvas.getContext("webgl2");
+        if (!gl) return { webgl2: false, painted: 0 };
+        const pixels = new Uint8Array(canvas.width * canvas.height * 4);
+        gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        let painted = 0;
+        for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 8) painted++;
+        return { webgl2: true, painted };
+      }
+
+      function findHover() {
+        const canvas = document.getElementById("labels");
+        for (let y = 40; y < 560; y += 7) {
+          for (let x = 40; x < 860; x += 7) {
+            canvas.dispatchEvent(
+              new PointerEvent("pointermove", {
+                clientX: x,
+                clientY: y,
+                bubbles: true,
+                pointerId: 1,
+              }),
+            );
+            if (document.body.style.cursor === "pointer") return { x, y };
+          }
+        }
+        return null;
+      }
+
+      function report() {
+        const gl = countPixels();
+        const hover = findHover();
+        let opened = null;
+        if (hover) {
+          const canvas = document.getElementById("labels");
+          const options = {
+            clientX: hover.x,
+            clientY: hover.y,
+            bubbles: true,
+            pointerId: 1,
+            button: 0,
+          };
+          canvas.dispatchEvent(new PointerEvent("pointerdown", options));
+          canvas.dispatchEvent(new PointerEvent("pointerup", options));
+          opened = outbound.find((m) => m.type === "open") ?? null;
+        }
+        const labelCanvas = document.getElementById("labels");
+        const labelCtx = labelCanvas.getContext("2d");
+        const labelPixels = labelCtx.getImageData(0, 0, labelCanvas.width, labelCanvas.height).data;
+        let labelPainted = 0;
+        for (let i = 3; i < labelPixels.length; i += 4) if (labelPixels[i] > 8) labelPainted++;
+
+        document.getElementById("result").textContent = JSON.stringify({
+          errors,
+          webgl2: gl.webgl2,
+          paintedPixels: gl.painted,
+          labelPixels: labelPainted,
+          hover: Boolean(hover),
+          opened: opened?.path ?? null,
+          status: document.getElementById("status").textContent,
+          hint: document.getElementById("hint").textContent,
+          settingsPanel: Boolean(document.querySelector(".kg-panel")),
+          sliders: document.querySelectorAll(".kg-slider").length,
+          outbound: outbound.map((m) => m.type),
+        });
+      }
+
+      setTimeout(() => {
+        // The drawing buffer is cleared after compositing, so force a redraw and sample inside the
+        // same frame: the app's rAF callback was queued first, so it draws before we read.
+        // Headless Chrome under virtual time may fire only one frame, hence the timer fallback.
+        let reported = false;
+        const once = () => {
+          if (reported) return;
+          reported = true;
+          report();
+        };
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "f", bubbles: true }));
+        requestAnimationFrame(once);
+        setTimeout(once, 400);
+      }, 2500);
+    </script>
+    <script src="/dist/webview.js"></script>
+  </body>
+</html>

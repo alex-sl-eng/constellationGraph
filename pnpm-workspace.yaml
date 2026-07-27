@@ -1,0 +1,4 @@
+# pnpm 10+ reads project settings from here rather than package.json.
+# esbuild ships a platform-specific binary via its install script, so it must be allowed to build.
+allowBuilds:
+  esbuild: true

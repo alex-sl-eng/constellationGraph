@@ -1,0 +1,167 @@
+{
+  "name": "ConstellationGraph",
+  "displayName": "Constellation: Markdown Graph",
+  "description": "Constellation maps your Markdown notes as an interactive graph \u2014 WebGL rendering, worker-side layout, built for large vaults.",
+  "version": "0.1.0",
+  "packageManager": "pnpm@11.0.8",
+  "publisher": "ConstellationGraph",
+  "repository": {
+      "type": "git",
+      "url": "https://github.com/alex-sl-eng/constellationGraph"
+    },
+  "homepage": "https://github.com/alex-sl-eng/constellationGraph#readme",
+  "bugs": {
+    "url": "https://github.com/alex-sl-eng/constellationGraph/issues"
+  },
+  "icon": "images/icon.png",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0",
+    "node": ">=20",
+    "pnpm": ">=10"
+  },
+  "categories": [
+    "Visualization",
+    "Notebooks",
+    "Other"
+  ],
+  "keywords": [
+    "markdown",
+    "graph",
+    "obsidian",
+    "wikilink",
+    "knowledge base"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onLanguage:markdown"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "constellation.showGraph",
+        "title": "Show Graph View",
+        "category": "Constellation",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "constellation.showLocalGraph",
+        "title": "Show Local Graph",
+        "category": "Constellation"
+      },
+      {
+        "command": "constellation.rebuildIndex",
+        "title": "Rebuild Index",
+        "category": "Constellation"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "constellation.showLocalGraph",
+          "when": "resourceLangId == markdown",
+          "group": "navigation@100"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "constellation.showLocalGraph",
+          "when": "resourceLangId == markdown",
+          "group": "4_search"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "constellation.showGraph",
+        "key": "ctrl+shift+g ctrl+shift+g",
+        "mac": "cmd+shift+g cmd+shift+g"
+      }
+    ],
+    "configuration": {
+      "title": "Constellation",
+      "properties": {
+        "constellation.include": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "**/*.md",
+            "**/*.markdown",
+            "**/*.mdx"
+          ],
+          "markdownDescription": "Glob patterns for files treated as notes."
+        },
+        "constellation.exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "**/node_modules/**",
+            "**/.git/**",
+            "**/dist/**",
+            "**/out/**",
+            "**/build/**"
+          ],
+          "markdownDescription": "Glob patterns excluded from indexing. `files.exclude` and `search.exclude` are honoured in addition to these."
+        },
+        "constellation.maxFileSizeKb": {
+          "type": "number",
+          "default": 2048,
+          "markdownDescription": "Files larger than this are skipped by the indexer."
+        },
+        "constellation.maxNodes": {
+          "type": "number",
+          "default": 20000,
+          "markdownDescription": "Safety cap on simultaneously rendered nodes. When exceeded, the highest-degree nodes are kept."
+        },
+        "constellation.labelCap": {
+          "type": "number",
+          "default": 250,
+          "markdownDescription": "Maximum number of labels drawn per frame."
+        },
+        "constellation.followActiveFile": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Highlight the active editor's note in the global graph and re-seed the local graph when the active editor changes."
+        },
+        "constellation.persistPositions": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Remember node positions per workspace and reuse them as the starting layout."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "package": "node esbuild.mjs --production",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "pnpm run lint && pnpm run format:check && pnpm run typecheck && pnpm test",
+    "test": "node --test --experimental-strip-types \"test/**/*.test.ts\"",
+    "bench": "node --experimental-strip-types bench/bench.ts",
+    "vsix": "pnpm run package && pnpm dlx @vscode/vsce@^3 package --no-dependencies --allow-missing-repository --baseContentUrl https://localhost/ --baseImagesUrl https://localhost/ -o constellation-graph.vsix",
+    "publish:vsce": "pnpm dlx @vscode/vsce@^3 publish --no-dependencies --packagePath constellation-graph.vsix",
+    "publish:ovsx": "pnpm dlx ovsx@^0.10 publish --no-dependencies --packagePath constellation-graph.vsix",
+    "publish": "pnpm run vsix && pnpm run publish:vsce && pnpm run publish:ovsx"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.10.2",
+    "@types/vscode": "^1.90.0",
+    "esbuild": "^0.24.2",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^9.1.2",
+    "prettier": "^3.9.6",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.65.0"
+  }
+}

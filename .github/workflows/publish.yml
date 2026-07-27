@@ -1,0 +1,85 @@
+name: Publish
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Verify latest main CI passed
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+
+    steps:
+      - name: Check CI status of latest main commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          SHA=$(gh api "repos/${{ github.repository }}/commits/main" --jq '.sha')
+          echo "Latest main commit: $SHA"
+
+          RUN=$(gh run list \
+            --repo "${{ github.repository }}" \
+            --workflow ci.yml \
+            --branch main \
+            --limit 30 \
+            --json headSha,status,conclusion,url \
+            --jq "[.[] | select(.headSha==\"$SHA\")] | first")
+
+          if [ -z "$RUN" ] || [ "$RUN" = "null" ]; then
+            echo "::error::No CI run found for the latest main commit ($SHA). Push to main to trigger CI first."
+            exit 1
+          fi
+
+          STATUS=$(echo "$RUN" | jq -r '.status')
+          CONCLUSION=$(echo "$RUN" | jq -r '.conclusion')
+          URL=$(echo "$RUN" | jq -r '.url')
+          echo "CI run: $URL (status=$STATUS, conclusion=$CONCLUSION)"
+
+          if [ "$STATUS" != "completed" ] || [ "$CONCLUSION" != "success" ]; then
+            echo "::error::Latest main CI has not passed (status=$STATUS, conclusion=$CONCLUSION). Refusing to publish."
+            exit 1
+          fi
+
+          echo "Latest main commit passed CI. Proceeding to publish."
+
+  publish:
+    name: Publish to VS Marketplace & Open VSX
+    needs: verify
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.0.8
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Package extension
+        run: pnpm run vsix
+
+      - name: Publish to VS Marketplace (vsce)
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: pnpm run publish:vsce
+
+      - name: Publish to Open VSX (ovsx)
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: pnpm run publish:ovsx
