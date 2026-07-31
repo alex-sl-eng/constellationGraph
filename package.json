@@ -148,7 +148,7 @@
     "check": "pnpm run lint && pnpm run format:check && pnpm run typecheck && pnpm test",
     "test": "node --test --experimental-strip-types \"test/**/*.test.ts\"",
     "bench": "node --experimental-strip-types bench/bench.ts",
-    "vsix": "pnpm run package && pnpm dlx @vscode/vsce@^3 package --no-dependencies --allow-missing-repository --baseContentUrl https://localhost/ --baseImagesUrl https://localhost/ -o constellation-graph.vsix",
+    "vsix": "pnpm run package && pnpm dlx @vscode/vsce@^3 package --no-dependencies -o constellation-graph.vsix",
     "publish:vsce": "pnpm dlx @vscode/vsce@^3 publish --no-dependencies --packagePath constellation-graph.vsix",
     "publish:ovsx": "pnpm dlx ovsx@^0.10 publish --no-dependencies --packagePath constellation-graph.vsix",
     "publish": "pnpm run vsix && pnpm run publish:vsce && pnpm run publish:ovsx"
