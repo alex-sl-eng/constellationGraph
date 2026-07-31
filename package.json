@@ -29,9 +29,24 @@
   "keywords": [
     "markdown",
     "graph",
+    "graph view",
+    "knowledge graph",
     "obsidian",
     "wikilink",
-    "knowledge base"
+    "wikilinks",
+    "backlinks",
+    "notes",
+    "note-taking",
+    "knowledge base",
+    "zettelkasten",
+    "second brain",
+    "pkm",
+    "roam",
+    "foam",
+    "tags",
+    "visualization",
+    "network",
+    "mind map"
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
