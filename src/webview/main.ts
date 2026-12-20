@@ -657,6 +657,19 @@ class GraphApp {
 
   private bindKeyboard(): void {
     window.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        this.hideMenu();
+        return;
+      }
+      // Let text inputs (e.g. group query boxes) handle their own keystrokes.
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+      ) {
+        return;
+      }
+      if (event.metaKey || event.ctrlKey) return;
       const step = event.shiftKey ? 160 : 60;
       switch (event.key) {
         case "+":
