@@ -2,3 +2,11 @@
 # esbuild ships a platform-specific binary via its install script, so it must be allowed to build.
 allowBuilds:
   esbuild: true
+# Force patched versions of transitive dependencies (Dependabot alerts).
+overrides:
+  cross-spawn: "^7.1.1"
+  js-yaml: "^4.3.2"
+  minimatch@10: "^11.0.8"
+  brace-expansion@1: ">=1.1.21 <2"
+  brace-expansion@5: "^5.0.12"
+  semver@7: "^7.8.6"
