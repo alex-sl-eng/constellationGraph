@@ -73,19 +73,37 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --prefer-offline
 
-      - name: Bump minor version and push to main
+      # ── Version bump (always minor) ─────────────────────────────────────────
+      - name: Configure git identity
         run: |
-          set -euo pipefail
-          NEW=$(npm version minor --no-git-tag-version)
-          echo "Bumped to $NEW"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json
-          git commit -m "chore(release): $NEW [skip ci]"
-          git push origin HEAD:main
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Bump version
+        id: version
+        run: |
+          NEW_VERSION=$(npm version minor --no-git-tag-version)
+          echo "tag=${NEW_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "version=${NEW_VERSION#v}" >> "$GITHUB_OUTPUT"
 
       - name: Package extension
         run: pnpm run vsix
+
+      # ── Commit version bump and push tag ────────────────────────────────────
+      - name: Commit and tag
+        run: |
+          git add package.json
+          git commit -m "chore: release ${{ steps.version.outputs.tag }}"
+          git tag ${{ steps.version.outputs.tag }}
+          git push origin HEAD:main --follow-tags
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: ${{ steps.version.outputs.tag }}
+          generate_release_notes: true
+          files: constellation-graph.vsix
 
       - name: Publish to VS Marketplace (vsce)
         env:
