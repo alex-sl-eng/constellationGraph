@@ -1,8 +1,8 @@
 {
   "name": "ConstellationGraph",
   "displayName": "Constellation: Markdown Graph",
-  "description": "Constellation maps your Markdown notes as an interactive graph \u2014 WebGL rendering, worker-side layout, built for large vaults.",
-  "version": "0.1.0",
+  "description": "Constellation maps your Markdown notes as an interactive graph — WebGL rendering, worker-side layout, built for large vaults.",
+  "version": "0.2.0",
   "packageManager": "pnpm@11.0.8",
   "publisher": "ConstellationGraph",
   "repository": {
